@@ -1,0 +1,32 @@
+#!/bin/sh
+# First program the kernel runs. Modes are picked with words on the kernel command line:
+#   labtest   run the demos, print dmesg, power off
+#   labbench  also time the system call and print CSV lines
+mount -t proc none /proc
+mount -t sysfs none /sys
+mount -t devtmpfs none /dev 2>/dev/null   # usually mounted already by the test below
+echo 'Booted lab kernel'
+uname -a
+
+echo '--- module and /proc/lab'
+insmod /lib/modules/hello.ko number=42 && cat /proc/lab
+
+echo '--- system call'
+test_syscall
+
+if grep -qw labbench /proc/cmdline; then
+    echo '--- system call timing'
+    test_syscall --bench
+fi
+
+if grep -qwE 'labtest|labbench' /proc/cmdline; then
+    rmmod hello
+    echo '--- dmesg begin'
+    dmesg
+    echo '--- dmesg end'
+    echo 'LAB DONE'
+    poweroff -f
+fi
+
+echo "Shell ready. Exit QEMU with Ctrl-A then X."
+exec setsid cttyhack /bin/sh

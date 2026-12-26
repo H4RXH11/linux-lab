@@ -1,0 +1,144 @@
+# linux-lab
+
+A custom arm64 Linux kernel (a module, a `/proc` file and a new system call) plus a
+measured study of CPU and cache behaviour on an Apple M4.
+
+| Part | What | Where it runs |
+|---|---|---|
+| A. Boot | Linux 6.18 LTS + static BusyBox initramfs in QEMU | Ubuntu arm64 VM (UTM) |
+| B. Modify | `hello` module, `/proc/lab`, `lab_hello` system call, gdb | same VM |
+| C. Measure | four benchmarks, 30 runs each, statistical tests | macOS |
+
+## Reproduce
+
+### Kernel (Ubuntu 24.04 arm64)
+
+```sh
+sudo apt install build-essential flex bison libssl-dev libelf-dev bc libncurses-dev \
+    dwarves cpio qemu-system-arm gdb wget git python3
+git clone <this repo> ~/linux-lab && cd ~/linux-lab   # not a macOS shared folder
+make fetch kernel initramfs run       # shell inside QEMU; exit with Ctrl-A then X
+make test                             # unattended boot with pass/fail checks
+make gdb-session                      # scripted debugging transcript
+make syscall-bench                    # optional system call timing
+```
+
+Source versions are pinned in `versions.env`. `make kernel FAST=1` builds a tiny
+configuration for quick iteration.
+
+### Benchmarks (macOS)
+
+```sh
+xcode-select --install
+make sysctl venv
+make bench      # plug in, Low Power Mode off, close other apps; expect a long run
+make analyze    # writes analysis/results.md and docs/plots/
+```
+
+## Boot sequence
+
+1. QEMU loads the kernel `Image` and the initramfs into the virtual machine's memory.
+2. The kernel initialises memory, interrupts, timers, CPUs and drivers.
+3. It unpacks the initramfs into a RAM filesystem and runs `/init` as process 1.
+4. `/init` mounts `/proc`, `/sys` and `/dev`, loads `hello.ko` and calls `lab_hello`.
+5. It starts a BusyBox shell on the serial console `ttyAMA0`.
+
+The configuration changes against `defconfig` are in `config/lab.config`, and the
+resulting diff is in `docs/config-diff.txt`.
+
+## The module and `/proc/lab`
+
+`modules/hello/hello.c` takes an integer parameter `number`, logs it on load, and
+creates `/proc/lab`. The contents are generated on every read:
+
+```sh
+insmod /lib/modules/hello.ko number=42
+cat /proc/lab        # number=42 uptime=...s jiffies=...
+rmmod hello
+```
+
+## The system call
+
+`long lab_hello(int x)` is number 470. It returns `2 * x`, or `-EINVAL` if `x` is
+negative or the result would not fit in an `int`. The whole change is in
+`syscall/lab_hello.patch`, and `make fetch` applies it to a clean tree.
+
+Since Linux 6.11, arm64 generates its system call table from `scripts/syscall.tbl`.
+Many older guides edit `include/uapi/asm-generic/unistd.h`, which this arm64 build
+no longer reads for its table.
+
+## Debugging
+
+`make gdb-session` stops at `start_kernel`, in the module's init function, in the
+`/proc/lab` read function and inside `lab_hello`. In 6.18 the kernel's `lx-symbols`
+helper does not load a module's `.init.text` section, so `scripts/gdb_module.py`
+loads the module with it in order to break in `hello_init`.
+
+For an interactive session, run `make debug` in one terminal and
+`gdb build/linux/vmlinux` in another, then `target remote :1234`.
+
+## Measurement method
+
+* One measurement per process. Each program does its own warm-up where it matters.
+* 31 rounds; round 0 is discarded. Configurations are shuffled within each round, so
+  slow thermal drift is spread across all of them.
+* `steady_clock` wall time. No hardware counters are used.
+* Mean with 95% t-interval, Welch t-tests, Levene, ANOVA with Tukey HSD, a
+  Kruskal-Wallis cross-check and linear regression (`analysis/analyze.py`).
+
+Design choices that affect the results:
+
+* **Pointer chase:** one node per 128-byte line, linked as a single random cycle.
+* **Branch:** 128 different 32K blocks, so the predictor cannot simply memorise one
+  random sequence. The body is a non-inlined call, so it stays a real branch.
+* **False sharing:** the adjacent counters are aligned so that they share one line.
+* **Loop order:** the compiler may vectorise `ikj` but not the floating-point sum in
+  `ijk`. The comparison therefore includes that effect as well as locality.
+
+## Hypotheses
+
+Written before measuring. Edit them to say what **you** expect.
+
+1. Latency rises in steps near the P-core L1d and L2 sizes.
+2. Stride cost per element rises up to 32 ints (128 bytes), then changes much less.
+3. Sorted data is several times faster than random data.
+4. Padded counters are faster than adjacent ones.
+5. At N = 512 the order from fastest to slowest is ikj, ijk, jki.
+6. `ijk` time grows as N³ while the data stays in the same cache level.
+
+## Results
+
+**Not measured yet.** After `make analyze`, write one short paragraph for each
+hypothesis: what you expected, the mean with its 95% CI, the test result, whether
+the hypothesis held, and why. Include the plots from `docs/plots/`.
+
+Things to check while writing:
+
+* A second step in the latency curve may be blurred: Apple chips also have a
+  system-level cache, and address translation (TLB) misses add their own rise.
+* N = 256 and 512 are powers of two, which can cause cache-set conflicts. If they
+  stand out from the other sizes, a single N³ line is a poor model. Say so.
+* With 30 runs a tiny difference can be "significant". Report its size too.
+* Tukey HSD assumes similar variances. Check the standard deviations first.
+
+## Limitations
+
+* One Apple silicon laptop, with changing clock frequency and temperature.
+* macOS offers no thread pinning; the benchmarks only request a high QoS class.
+* No hardware performance counters were used, so causes are inferred from timing.
+  The experiments should be repeated on native Linux with `perf` if possible.
+* The kernel runs in a virtual machine. Without KVM, QEMU emulates the CPU, so
+  system call timings are only meaningful relative to `getppid`.
+* `lab_hello` logs only its first call, to keep logging out of the timing.
+* Syscall percentiles are over averages of 100-call batches, not single calls.
+
+## Common problems
+
+| Symptom | Fix |
+|---|---|
+| `uname -m` prints `x86_64` in the VM | The VM is emulated; recreate it as ARM64 |
+| Kernel build is killed or the disk fills | `JOBS=4 make kernel`; keep about 20 GB free |
+| QEMU is very slow | Check `ls -l /dev/kvm`; without access QEMU emulates |
+| `Invalid module format` | Run `make modules initramfs` against the kernel you boot |
+| Changed `config/lab.config` has no effect | `RECONFIGURE=1 make kernel` |
+| Benchmarks vary a lot | Plug in, close browsers, try `RUNS=50 make bench` |

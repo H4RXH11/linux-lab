@@ -1,0 +1,13 @@
+build/
+.venv/
+bench/bin/
+*.part
+*.o
+*.ko
+*.mod
+*.mod.c
+.*.cmd
+Module.symvers
+modules.order
+__pycache__/
+.DS_Store

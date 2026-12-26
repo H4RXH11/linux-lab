@@ -1,0 +1,53 @@
+diff --git a/include/linux/syscalls.h b/include/linux/syscalls.h
+index a3e3c8f..697d45b 100644
+--- a/include/linux/syscalls.h
++++ b/include/linux/syscalls.h
+@@ -1333,4 +1333,7 @@ int __sys_getsockopt(int fd, int level, int optname, char __user *optval,
+ 		int __user *optlen);
+ int __sys_setsockopt(int fd, int level, int optname, char __user *optval,
+ 		int optlen);
++/* linux-lab */
++asmlinkage long sys_lab_hello(int x);
++
+ #endif
+diff --git a/kernel/Makefile b/kernel/Makefile
+index e836698..da83337 100644
+--- a/kernel/Makefile
++++ b/kernel/Makefile
+@@ -205,3 +205,4 @@ $(obj)/kheaders.md5: $(obj)/kheaders-srclist FORCE
+ 	$(call filechk,kheaders_md5sum)
+ 
+ clean-files := kheaders.md5 kheaders-srclist kheaders-objlist
++obj-y += lab_syscall.o
+diff --git a/kernel/lab_syscall.c b/kernel/lab_syscall.c
+new file mode 100644
+index 0000000..2382b9e
+--- /dev/null
++++ b/kernel/lab_syscall.c
+@@ -0,0 +1,17 @@
++// SPDX-License-Identifier: GPL-2.0
++/* linux-lab: a new system call that returns twice its argument. */
++#include <linux/errno.h>
++#include <linux/limits.h>
++#include <linux/printk.h>
++#include <linux/syscalls.h>
++
++SYSCALL_DEFINE1(lab_hello, int, x)
++{
++	/* A negative return means an error, so refuse inputs that would give one. */
++	if (x < 0 || x > INT_MAX / 2)
++		return -EINVAL;
++
++	/* Log only once: printing on every call would swamp the timing test. */
++	pr_info_once("lab_hello: got %d\n", x);
++	return x * 2;
++}
+diff --git a/scripts/syscall.tbl b/scripts/syscall.tbl
+index d1ae5e9..e7de41f 100644
+--- a/scripts/syscall.tbl
++++ b/scripts/syscall.tbl
+@@ -410,3 +410,4 @@
+ 467	common	open_tree_attr			sys_open_tree_attr
+ 468	common	file_getattr			sys_file_getattr
+ 469	common	file_setattr			sys_file_setattr
++470	common	lab_hello			sys_lab_hello
