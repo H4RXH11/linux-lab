@@ -1,0 +1,56 @@
+Python Exception <class 'gdb.GdbError'>: Reduced debug information will prevent GDB from having complete types.
+
+0x0000000040000000 in ?? ()
+
+=== stop at start_kernel ===
+Hardware assisted breakpoint 1 at 0xffff800081e907c4: file init/main.c, line 885.
+
+Thread 1 hit Breakpoint 1, start_kernel () at init/main.c:885
+885		char *command_line;
+#0  start_kernel () at init/main.c:885
+#1  0xffff800081e99124 in __primary_switched () at arch/arm64/kernel/head.S:246
+Backtrace stopped: previous frame identical to this frame (corrupt stack?)
+
+=== stop when insmod runs, load module symbols ===
+Hardware assisted breakpoint 2 at 0xffff80008016d5a0: file ./include/linux/slab.h, line 964.
+[Switching to Thread 1.2]
+
+Thread 2 hit Breakpoint 2, do_init_module (mod=0xffff80007a7d2040) at ./include/linux/slab.h:964
+964			return __kmalloc_cache_noprof(
+add symbol table from file "modules/hello/hello.ko" at
+	.text_addr = 0xffff80007a7d0060
+	.init.text_addr = 0xffff80007a7d6030
+	.exit.text_addr = 0xffff80007a7d00d8
+	.data_addr = 0xffff80007a7d2000
+	.rodata_addr = 0xffff80007a7d4070
+
+=== break in the module init function ===
+Breakpoint 3 at 0xffff80007a7d6030: file hello.c, line 30.
+
+Thread 2 hit Breakpoint 3, hello_init () at hello.c:30
+30		if (!proc_create_single("lab", 0444, NULL, lab_show))
+#0  hello_init () at hello.c:30
+#1  0xffff80008003214c in do_one_initcall (fn=0x0) at init/main.c:1256
+#2  0xffff80008016d5f4 [PAC] in do_init_module (mod=0xffff80007a7d2040) at kernel/module/main.c:3058
+$1 = 42
+
+=== break in the /proc/lab read function (cat /proc/lab) ===
+Breakpoint 4 at 0xffff80007a7d0060: file /home/harshit-sah/linux-lab-github/build/linux/include/linux/timekeeping.h, line 106.
+
+Thread 2 hit Breakpoint 4, lab_show (m=0xfff00000035bb000, v=0x1) at /home/harshit-sah/linux-lab-github/build/linux/include/linux/timekeeping.h:106
+106		return ktime_get_with_offset(TK_OFFS_BOOT);
+#0  lab_show (m=0xfff00000035bb000, v=0x1) at /home/harshit-sah/linux-lab-github/build/linux/include/linux/timekeeping.h:106
+#1  0xffff8000803a41a8 in seq_read_iter (iocb=0xffff800082ca3bf8, iter=0x1) at fs/seq_file.c:230
+#2  0xffff8000804006d4 [PAC] in proc_reg_read_iter (iocb=0xfff00000035bb000, iter=0x1) at fs/proc/inode.c:299
+#3  0xffff8000803b10bc [PAC] in copy_splice_read (in=0xfff0000002ca0000, ppos=0xffff800082ca3ca0, pipe=0xfff00000035ac000, len=1, flags=80125952) at fs/splice.c:363
+
+=== break inside our system call ===
+Breakpoint 5 at 0xffff800080279dc0: file kernel/lab_syscall.c, line 8.
+
+Thread 2 hit Breakpoint 5, __arm64_sys_lab_hello (regs=0xffff800082c9bec0) at kernel/lab_syscall.c:8
+8	SYSCALL_DEFINE1(lab_hello, int, x)
+#0  __arm64_sys_lab_hello (regs=0xffff800082c9bec0) at kernel/lab_syscall.c:8
+#1  0xffff8000800446c8 in __invoke_syscall (regs=<optimized out>, syscall_fn=<optimized out>) at arch/arm64/kernel/syscall.c:35
+#2  invoke_syscall (regs=0xffff800082c9bec0, scno=2150079936, syscall_table=<optimized out>, sc_nr=<optimized out>) at arch/arm64/kernel/syscall.c:49
+$2 = 21
+[Inferior 1 (process 1) detached]
