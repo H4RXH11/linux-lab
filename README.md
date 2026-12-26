@@ -108,18 +108,45 @@ Written before measuring. Edit them to say what **you** expect.
 
 ## Results
 
-**Not measured yet.** After `make analyze`, write one short paragraph for each
-hypothesis: what you expected, the mean with its 95% CI, the test result, whether
-the hypothesis held, and why. Include the plots from `docs/plots/`.
+Measured on an Apple M4, macOS 27.3, on charger power, 30 runs per configuration.
+Values are means with 95% CI. Full tables: [analysis/results.md](analysis/results.md).
 
-Things to check while writing:
+### Working-set size
+![Latency against working-set size](docs/plots/cache_sweep.png)
 
-* A second step in the latency curve may be blurred: Apple chips also have a
-  system-level cache, and address translation (TLB) misses add their own rise.
-* N = 256 and 512 are powers of two, which can cause cache-set conflicts. If they
-  stand out from the other sizes, a single N³ line is a poor model. Say so.
-* With 30 runs a tiny difference can be "significant". Report its size too.
-* Tukey HSD assumes similar variances. Check the standard deviations first.
+Latency was 0.68 ns up to about 100 KB, about 4.8 ns from 236 KB to 2.7 MB, and
+about 90 ns for large arrays. The first step matches the 128 KB L1 cache. The rise
+towards main memory is gradual around the 16 MB L2 size, so that step is less sharp.
+
+### Stride
+![Cost against stride](docs/plots/stride.png)
+
+Cost rose from 0.28 ns (stride 1) to 3.1 ns (stride 32, one 128-byte line). I expected
+it to level off there, but it reached 7.1 ns at stride 256, so the prediction only
+partly held. Prefetching or TLB misses may explain it; I did not test this.
+
+### Branch prediction
+![Random and sorted data](docs/plots/branch.png)
+
+Random data took 181 ± 0.3 ms and sorted data 31.7 ± 0.1 ms, a 5.7x difference
+(Welch t-test, p < 0.001). This fits branch prediction: sorted data makes the
+`if` easy to guess.
+
+### False sharing
+![Adjacent and padded counters](docs/plots/false_sharing.png)
+
+Adjacent counters took 595 ± 8 ms and padded counters 159 ± 0.3 ms, a 3.7x
+difference (Welch t-test, p < 0.001). Adjacent counters share a cache line, so the
+two cores keep taking it from each other.
+
+### Loop order
+![Matrix multiplication by loop order](docs/plots/matmul_orders.png)
+
+At N = 512, `ikj` took 16.5 ms, `ijk` 106 ms and `jki` 643 ms (ANOVA, p < 0.001).
+`ikj` walks memory in order, while `jki` jumps a whole row at every step.
+
+A line fitted to `ijk` time against N³ has R² = 0.999, but the cost per multiply-add
+still rose from 0.50 to about 0.75 ns, so time grows slightly faster than N³.
 
 ## Limitations
 
