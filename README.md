@@ -11,12 +11,12 @@ measured study of CPU and cache behaviour on an Apple M4.
 
 ## Reproduce
 
-### Kernel (Ubuntu 24.04 arm64)
+### Kernel (Ubuntu arm64, tested with GCC 15.2)
 
 ```sh
 sudo apt install build-essential flex bison libssl-dev libelf-dev bc libncurses-dev \
     dwarves cpio qemu-system-arm gdb wget git python3
-git clone <this repo> ~/linux-lab && cd ~/linux-lab   # not a macOS shared folder
+git clone https://github.com/H4RXH11/linux-lab ~/linux-lab && cd ~/linux-lab   # not a macOS shared folder
 make fetch kernel initramfs run       # shell inside QEMU; exit with Ctrl-A then X
 make test                             # unattended boot with pass/fail checks
 make gdb-session                      # scripted debugging transcript
@@ -44,7 +44,8 @@ make analyze    # writes analysis/results.md and docs/plots/
 5. It starts a BusyBox shell on the serial console `ttyAMA0`.
 
 The configuration changes against `defconfig` are in `config/lab.config`, and the
-resulting diff is in `docs/config-diff.txt`.
+resulting diff is in `docs/config-diff.txt`. 
+That diff is long mainly because unused driver modules are switched off.
 
 ## The module and `/proc/lab`
 
@@ -97,8 +98,6 @@ Design choices that affect the results:
 
 ## Hypotheses
 
-Written before measuring. Edit them to say what **you** expect.
-
 1. Latency rises in steps near the P-core L1d and L2 sizes.
 2. Stride cost per element rises up to 32 ints (128 bytes), then changes much less.
 3. Sorted data is several times faster than random data.
@@ -146,7 +145,7 @@ At N = 512, `ikj` took 16.5 ms, `ijk` 106 ms and `jki` 643 ms (ANOVA, p < 0.001)
 `ikj` walks memory in order, while `jki` jumps a whole row at every step.
 
 A line fitted to `ijk` time against N³ has R² = 0.999, but the cost per multiply-add
-still rose from 0.50 to about 0.75 ns, so time grows slightly faster than N³.
+still rose from 0.50 to about 0.79 ns, so time grows slightly faster than N³.
 
 ## Limitations
 
@@ -154,10 +153,8 @@ still rose from 0.50 to about 0.75 ns, so time grows slightly faster than N³.
 * macOS offers no thread pinning; the benchmarks only request a high QoS class.
 * No hardware performance counters were used, so causes are inferred from timing.
   The experiments should be repeated on native Linux with `perf` if possible.
-* The kernel runs in a virtual machine. Without KVM, QEMU emulates the CPU, so
-  system call timings are only meaningful relative to `getppid`.
+* The kernel runs in a virtual machine.
 * `lab_hello` logs only its first call, to keep logging out of the timing.
-* Syscall percentiles are over averages of 100-call batches, not single calls.
 
 ## Common problems
 
