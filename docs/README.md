@@ -1,6 +1,6 @@
-# Evidence from your own runs
+# Evidence from my own runs
 
-These files are created by the commands below. Commit them once they exist.
+These files were created by the commands below, on my Mac and in my Ubuntu VM.
 
 | File | Command | Where |
 |---|---|---|
