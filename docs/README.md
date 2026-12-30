@@ -1,6 +1,6 @@
-# Evidence from my own runs
+# Evidence from runs
 
-These files were created by the commands below, on my Mac and in my Ubuntu VM.
+These files were created by the commands below.
 
 | File | Command | Where |
 |---|---|---|
