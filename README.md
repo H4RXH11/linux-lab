@@ -53,6 +53,7 @@ That diff is long mainly because unused driver modules are switched off.
 creates `/proc/lab`. The contents are generated on every read:
 
 ```sh
+rmmod hello          # init already loaded it at boot
 insmod /lib/modules/hello.ko number=42
 cat /proc/lab        # number=42 uptime=...s jiffies=...
 rmmod hello
@@ -145,7 +146,8 @@ At N = 512, `ikj` took 16.5 ms, `ijk` 106 ms and `jki` 643 ms (ANOVA, p < 0.001)
 `ikj` walks memory in order, while `jki` jumps a whole row at every step.
 
 A line fitted to `ijk` time against N³ has R² = 0.999, but the cost per multiply-add
-still rose from 0.50 to about 0.79 ns, so time grows slightly faster than N³.
+rose from 0.50 ns (N = 128) to 0.79 ns (N = 512), then fell to 0.75 ns (N = 768), so
+time follows N³ only roughly.
 
 ## Limitations
 
