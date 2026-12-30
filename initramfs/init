@@ -4,7 +4,7 @@
 #   labbench  also time the system call and print CSV lines
 mount -t proc none /proc
 mount -t sysfs none /sys
-mount -t devtmpfs none /dev 2>/dev/null   # usually mounted already by the test below
+mount -t devtmpfs none /dev 2>/dev/null   # needed: not mounted automatically for an initramfs
 echo 'Booted lab kernel'
 uname -a
 
