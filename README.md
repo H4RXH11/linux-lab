@@ -155,7 +155,7 @@ time follows N³ only roughly.
 * macOS offers no thread pinning; the benchmarks only request a high QoS class.
 * No hardware performance counters were used, so causes are inferred from timing.
   The experiments should be repeated on native Linux with `perf` if possible.
-* The kernel runs in a virtual machine.
+* The kernel was booted under QEMU's software emulation.
 * `lab_hello` logs only its first call, to keep logging out of the timing.
 
 ## Common problems
